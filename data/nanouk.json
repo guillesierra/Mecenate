@@ -1,0 +1,17 @@
+{
+  "id": "nanouk",
+  "title": "Nanouk",
+  "year": "",
+  "material": "Acrílico sobre lienzo",
+  "dimensions": "40 × 60 cm",
+  "description": "Retrato de Nanouk, de pelaje negro y blanco y ojos dorados, entre la hierba.",
+  "availability": "No disponible",
+  "images": [
+    "Cuadros/Nanouk.png"
+  ],
+  "mockups": [
+    "salon",
+    "despacho",
+    "pasillo"
+  ]
+}
