@@ -1,6 +1,7 @@
 const pages = [...document.querySelectorAll('.page')];
 let works = [];
 let rooms = [];
+let refreshHeroRotation = () => {};
 const imageViewer = document.createElement('div');
 imageViewer.className = 'image-viewer';
 imageViewer.hidden = true;
@@ -49,6 +50,7 @@ function showPage(id) {
     link.classList.toggle('active', link.dataset.page === id);
   });
   window.scrollTo(0, 0);
+  refreshHeroRotation();
 }
 
 function asset(path) {
@@ -62,6 +64,124 @@ function route() {
     return;
   }
   showPage(['obras', 'contacto'].includes(hash) ? hash : 'inicio');
+}
+
+function setupHeroCarousel() {
+  const carousel = document.querySelector('.hero-carousel');
+  const link = document.getElementById('hero-image-link');
+  const toggle = document.getElementById('hero-rotation-toggle');
+  const layers = [...link.querySelectorAll('.hero-slide')];
+  const featuredId = 'penas-de-viguera-e-islallana';
+  const featured = works.find(work => work.id === featuredId);
+  const sequence = [featured, ...works.filter(work => work.id !== featuredId)]
+    .filter(work => work?.images?.[0]);
+  if (sequence.length < 2) return;
+
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const displayMs = 5500;
+  const transitionMs = 1250;
+  let activeLayer = 0;
+  let cursor = 0;
+  let timer = null;
+  let busy = false;
+  let paused = reducedMotion.matches;
+  let hovered = false;
+
+  function setLink(work) {
+    link.href = '#obra/' + encodeURIComponent(work.id);
+    link.setAttribute('aria-label', 'Ver ' + work.title);
+  }
+
+  function stage(layer, work) {
+    const img = layer.querySelector('img');
+    img.src = asset(work.images[0]);
+    img.alt = work.title + ', pintura original de Guille Sierra';
+    layer.querySelector('.hero-caption-title').textContent = work.title;
+    return img;
+  }
+
+  function canRotate() {
+    return !paused && !hovered && !document.hidden &&
+      !document.getElementById('inicio').hidden && !link.matches(':focus-within');
+  }
+
+  function schedule() {
+    clearTimeout(timer);
+    timer = null;
+    if (busy || !canRotate()) return;
+    timer = setTimeout(advance, displayMs);
+  }
+
+  function syncToggle() {
+    toggle.textContent = paused ? 'Reanudar' : 'Pausar';
+    toggle.setAttribute('aria-label', paused ? 'Reanudar rotación de obras' : 'Pausar rotación de obras');
+  }
+
+  async function advance() {
+    timer = null;
+    if (busy || !canRotate()) return;
+    busy = true;
+    const outgoing = layers[activeLayer];
+    const incomingIndex = 1 - activeLayer;
+    const incoming = layers[incomingIndex];
+    cursor = (cursor + 1) % sequence.length;
+    const work = sequence[cursor];
+    const img = stage(incoming, work);
+    try {
+      // No empieza el fundido hasta que la siguiente obra está decodificada.
+      await img.decode();
+    } catch {
+      busy = false;
+      schedule();
+      return; // Conserva la imagen visible y prueba otra en el siguiente ciclo.
+    }
+    if (!canRotate()) {
+      cursor = (cursor + sequence.length - 1) % sequence.length;
+      busy = false;
+      schedule();
+      return;
+    }
+
+    const duration = reducedMotion.matches ? 0 : transitionMs;
+    outgoing.classList.remove('is-active');
+    incoming.classList.add('is-active');
+
+    // El enlace y las etiquetas pasan a la obra entrante en mitad del fundido.
+    setTimeout(() => {
+      outgoing.setAttribute('aria-hidden', 'true');
+      incoming.removeAttribute('aria-hidden');
+      setLink(work);
+    }, duration / 2);
+    setTimeout(() => {
+      activeLayer = incomingIndex;
+      busy = false;
+      schedule();
+    }, duration);
+  }
+
+  stage(layers[0], sequence[0]);
+  setLink(sequence[0]);
+  toggle.hidden = false;
+  syncToggle();
+  toggle.addEventListener('click', () => {
+    paused = !paused;
+    syncToggle();
+    schedule();
+  });
+  carousel.addEventListener('pointerenter', event => {
+    if (event.pointerType === 'mouse') { hovered = true; schedule(); }
+  });
+  carousel.addEventListener('pointerleave', () => { hovered = false; schedule(); });
+  link.addEventListener('focusin', schedule);
+  link.addEventListener('focusout', () => setTimeout(schedule, 0));
+  document.addEventListener('visibilitychange', schedule);
+  reducedMotion.addEventListener('change', event => {
+    if (event.matches) paused = true;
+    syncToggle();
+    schedule();
+  });
+  refreshHeroRotation = schedule;
+  schedule();
 }
 
 function renderGrid() {
@@ -125,6 +245,7 @@ async function init() {
     works = loadedWorks;
     rooms = mockups.rooms;
     renderGrid();
+    setupHeroCarousel();
     route();
   } catch (error) {
     document.getElementById('works-grid').textContent = 'No se pudieron cargar las obras.';
@@ -155,6 +276,5 @@ imageViewer.addEventListener('click', closeImageViewer);
 window.addEventListener('keydown', event => {
   if (event.key === 'Escape' && !imageViewer.hidden) closeImageViewer();
 });
-document.getElementById('hero-image-link').href = '#obra/' + encodeURIComponent('penas-de-viguera-e-islallana');
 window.addEventListener('hashchange', route);
 init();
