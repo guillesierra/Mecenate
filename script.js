@@ -67,10 +67,9 @@ function route() {
 }
 
 function setupHeroCarousel() {
-  const carousel = document.querySelector('.hero-carousel');
   const link = document.getElementById('hero-image-link');
-  const toggle = document.getElementById('hero-rotation-toggle');
-  const layers = [...link.querySelectorAll('.hero-slide')];
+  const toggle = document.getElementById('hero-image-toggle');
+  const layers = [...toggle.querySelectorAll('.hero-slide')];
   const featuredId = 'penas-de-viguera-e-islallana';
   const featured = works.find(work => work.id === featuredId);
   const sequence = [featured, ...works.filter(work => work.id !== featuredId)]
@@ -85,23 +84,22 @@ function setupHeroCarousel() {
   let timer = null;
   let busy = false;
   let paused = reducedMotion.matches;
-  let hovered = false;
 
   function setLink(work) {
     link.href = '#obra/' + encodeURIComponent(work.id);
     link.setAttribute('aria-label', 'Ver ' + work.title);
+    link.querySelector('.hero-caption-title').textContent = work.title;
   }
 
   function stage(layer, work) {
     const img = layer.querySelector('img');
     img.src = asset(work.images[0]);
     img.alt = work.title + ', pintura original de Guille Sierra';
-    layer.querySelector('.hero-caption-title').textContent = work.title;
     return img;
   }
 
   function canRotate() {
-    return !paused && !hovered && !document.hidden &&
+    return !paused && !document.hidden &&
       !document.getElementById('inicio').hidden && !link.matches(':focus-within');
   }
 
@@ -113,8 +111,9 @@ function setupHeroCarousel() {
   }
 
   function syncToggle() {
-    toggle.textContent = paused ? 'Reanudar' : 'Pausar';
+    toggle.setAttribute('aria-pressed', String(paused));
     toggle.setAttribute('aria-label', paused ? 'Reanudar rotación de obras' : 'Pausar rotación de obras');
+    toggle.title = paused ? 'Clic para reanudar' : 'Clic para pausar';
   }
 
   async function advance() {
@@ -161,17 +160,12 @@ function setupHeroCarousel() {
 
   stage(layers[0], sequence[0]);
   setLink(sequence[0]);
-  toggle.hidden = false;
   syncToggle();
   toggle.addEventListener('click', () => {
     paused = !paused;
     syncToggle();
     schedule();
   });
-  carousel.addEventListener('pointerenter', event => {
-    if (event.pointerType === 'mouse') { hovered = true; schedule(); }
-  });
-  carousel.addEventListener('pointerleave', () => { hovered = false; schedule(); });
   link.addEventListener('focusin', schedule);
   link.addEventListener('focusout', () => setTimeout(schedule, 0));
   document.addEventListener('visibilitychange', schedule);
@@ -213,7 +207,12 @@ function renderDetail(id) {
   document.getElementById('detail-title').textContent = work.title;
   document.getElementById('detail-number').textContent = `OBRA ${String(works.indexOf(work) + 1).padStart(2, '0')} / ${String(works.length).padStart(2, '0')}`;
   document.getElementById('detail-meta').textContent = [work.year, work.material].filter(Boolean).join(' · ') || 'Pintura original';
-  document.getElementById('detail-description').textContent = work.description;
+  const paragraphs = String(work.description || '').split(/\n\s*\n/).filter(Boolean);
+  document.getElementById('detail-description').replaceChildren(...paragraphs.map(text => {
+    const paragraph = document.createElement('p');
+    paragraph.textContent = text;
+    return paragraph;
+  }));
   document.getElementById('availability-link').hidden = work.availability === 'No disponible';
   document.getElementById('detail-specs').innerHTML = [
     work.dimensions && `<div>MEDIDAS&nbsp;&nbsp; ${work.dimensions}</div>`,
